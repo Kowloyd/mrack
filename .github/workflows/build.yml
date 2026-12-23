@@ -1,15 +1,34 @@
 name: build
 # Manual only: Actions > build > Run workflow. Pushing code starts nothing.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        default: windows
+        options: [windows, macos, linux, all]
 jobs:
+  pick:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.p.outputs.list }}
+    steps:
+      - id: p
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          jq -nc --arg p "$PLATFORM" '[
+            {id:"windows", os:"windows-latest", name:"Windows-x64", args:"-A x64"},
+            {id:"macos", os:"macos-latest", name:"macOS-Universal", args:"-G Xcode \"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64\""},
+            {id:"linux", os:"ubuntu-24.04", name:"Linux-x64", args:""}
+          ] | map(select($p == "all" or .id == $p))' | sed 's/^/list=/' >> "$GITHUB_OUTPUT"
   build:
+    needs: pick
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, name: Windows-x64, args: "-A x64" }
-          - { os: macos-latest, name: macOS-Universal, args: '-G Xcode "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
-          - { os: ubuntu-24.04, name: Linux-x64, args: "" }
+        include: ${{ fromJSON(needs.pick.outputs.list) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
