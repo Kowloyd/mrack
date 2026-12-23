@@ -13,7 +13,7 @@ Tests/     CoreTests (mjerenja), ThreadTest, PluginTests (učitava gotov VST3 i 
 ```
 
 ## Odluke
-- **Automatizacija:** fiksnih 32 mjesta (8 tipova × 4). Svih 617 parametara je uvijek registrovano, sa ID-jem poput `lpf2.cutoff`.
+- **Automatizacija:** fiksnih 32 mjesta (8 tipova × 4). Svih 697 parametara je uvijek registrovano, sa ID-jem poput `lpf2.cutoff`.
   Dodavanje, brisanje i premještanje modula ih ne mijenja. Hostovi uz njih mogu prikazati i MIDI CC parametre koje JUCE dodaje za VST3.
 - **Graf:** redoslijed se računa pretragom u dubinu od ulaza. Kabl koji zatvara krug postaje feedback i čita iz bafera sa
   kašnjenjem od najmanje 32 uzorka. Rezultat zato ne zavisi od veličine bafera u DAW-u.

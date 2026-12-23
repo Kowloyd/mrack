@@ -593,7 +593,22 @@ CableEditor::CableEditor (Processor& p, CableKey k, bool t) : key (k), proc (p),
             dial ("Loop delay", 0, mfr::kMaxFbDelayMs, 0, [f] (Patch& q) -> float& { return f (q).delayMs; }, "ms", false);
     }
     addAndMakeVisible (on);
+    addAndMakeVisible (lock);
     addAndMakeVisible (del);
+    lock.setTooltip ("Keep this cable when randomizing");
+    lock.onClick = [this]
+    {
+        proc.pushUndo();
+        change (
+            [this] (Patch& q)
+            {
+                if (auto* a = findAudio (q, key))
+                    a->locked = ! a->locked;
+                if (auto* c = findCv (q, key))
+                    c->locked = ! c->locked;
+            });
+        tick();
+    };
     on.onClick = [this]
     {
         proc.pushUndo();
@@ -623,16 +638,23 @@ CableEditor::CableEditor (Processor& p, CableKey k, bool t) : key (k), proc (p),
             b->dismiss();
     };
     tick();
-    setSize (jmax (210, (int)dials.size() * 52 + 130), titled ? 86 : 58);
+    setSize (jmax (264, (int)dials.size() * 52 + 184), titled ? 86 : 58);
 }
 void CableEditor::tick()
 {
     Patch p = proc.snapshot();
-    bool o = false;
+    bool o = false, held = false;
     if (auto* a = findAudio (p, key))
+    {
         o = a->on;
+        held = a->locked;
+    }
     if (auto* c = findCv (p, key))
+    {
         o = c->on;
+        held = c->locked;
+    }
+    lock.setLit (held);
     on.setLit (o);
     on.setLabel (o ? "ON" : "OFF");
     for (auto& d : dials)
@@ -650,6 +672,8 @@ void CableEditor::resized()
     r.removeFromLeft (10);
     auto b = r.withHeight (24).withY (r.getY() + 12);
     on.setBounds (b.removeFromLeft (40));
+    b.removeFromLeft (6);
+    lock.setBounds (b.removeFromLeft (48));
     b.removeFromLeft (6);
     del.setBounds (b.removeFromLeft (64));
 }
@@ -737,7 +761,10 @@ void CableLayer::collect (const Patch& p)
         }
     }
     for (auto& d : dials)
+    {
+        d.second->lockMark = std::binary_search (p.locks.begin(), p.locks.end(), d.first);
         d.second->repaint();
+    }
     for (auto* m : {&ins, &outs, &cvs})
         for (auto& j : *m)
             j.second->repaint();

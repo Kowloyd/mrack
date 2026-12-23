@@ -117,8 +117,9 @@ struct Dock::SeqPage final : Page
             const int s = page.proc.engine.laneStep[lane].load();
             float t = 0;
             for (int i = 0; i < 16; ++i)
-                t += (float)(i + 1) * (page.val (lane, g_::sSteps + i) + 2 * page.val (lane, g_::sGates + i));
-            t += page.val (lane, g_::sLen) + 7 * page.val (lane, g_::sOn);
+                t += (float)(i + 1) * (page.val (lane, g_::sSteps + i) + 2 * page.val (lane, g_::sGates + i) +
+                                       4 * page.val (lane, g_::sProbs + i));
+            t += (page.probMode ? 1000.0f : 0.0f) + page.val (lane, g_::sLen) + 7 * page.val (lane, g_::sOn);
             if (s != shownStep || t != sum)
             {
                 shownStep = s;
@@ -144,6 +145,18 @@ struct Dock::SeqPage final : Page
                 auto gt = c.removeFromBottom (4);
                 g.setColour (gate ? (used ? amber : track) : bg);
                 g.fillRect (gt.withTrimmedTop (1));
+                if (page.probMode)
+                {
+                    const float ch = page.val (lane, g_::sProbs + s);
+                    g.setColour (text.withAlpha (used && gate ? 0.75f : 0.25f));
+                    g.fillRect (c.withTop (c.getBottom() - jmax (1.5f, ch * c.getHeight())));
+                    if (s == shownStep && used)
+                    {
+                        g.setColour (Colours::white);
+                        g.drawRect (cell (s), 1);
+                    }
+                    continue;
+                }
                 const float v = page.val (lane, g_::sSteps + s) * 2 - 1, mid = c.getCentreY();
                 g.setColour (line);
                 g.fillRect (c.getX(), mid, c.getWidth(), 1.0f);
@@ -169,10 +182,11 @@ struct Dock::SeqPage final : Page
             {
                 auto c = cell (s).withTrimmedBottom (4);
                 float v = jlimit (0.0f, 1.0f, (c.getBottom() - e.position.y) / c.getHeight());
-                if (std::abs (v - 0.5f) < 0.04f)
+                const int base = page.probMode ? g_::sProbs : g_::sSteps;
+                if (! page.probMode && std::abs (v - 0.5f) < 0.04f)
                     v = 0.5f;
-                page.write (lane, g_::sSteps + s, v);
-                page.info = page.proc.param (g_::seq (lane, g_::sSteps + s))->getText (v, 16);
+                page.write (lane, base + s, v);
+                page.info = (page.probMode ? "Chance " : "") + page.proc.param (g_::seq (lane, base + s))->getText (v, 16);
             }
             last = s;
             repaint();
@@ -205,7 +219,8 @@ struct Dock::SeqPage final : Page
     int selected = 0;
     String info;
     Rectangle<int> infoArea, box;
-    TextButton rndLane{"RND LANE"}, rndAll{"RND ALL"}, clear{"CLEAR"};
+    TextButton rndLane{"RND"}, rndAll{"RND ALL"}, clear{"CLEAR"}, chance{"CHANCE"};
+    bool probMode = false;
     explicit SeqPage (Processor& p) : Page (p)
     {
         for (int l = 0; l < 4; ++l)
@@ -215,7 +230,7 @@ struct Dock::SeqPage final : Page
             for (int k = 0; k < g_::sSteps; ++k)
                 add (g_::seq (l, k));
         }
-        for (auto* b : {&rndLane, &rndAll, &clear})
+        for (auto* b : {&rndLane, &rndAll, &clear, &chance})
             addAndMakeVisible (b);
         auto fill = [this] (bool all, bool zero)
         {
@@ -228,6 +243,8 @@ struct Dock::SeqPage final : Page
                             for (int s = 0; s < 16; ++s)
                             {
                                 q.values[(size_t)g_::seq (l, g_::sSteps + s)] = zero ? 0.0f : (float)(r.nextInt (41) - 20) * 5;
+                                if (zero)
+                                    q.values[(size_t)g_::seq (l, g_::sProbs + s)] = 100.0f;
                                 q.values[(size_t)g_::seq (l, g_::sGates + s)] = zero || r.nextFloat() < 0.8f ? 1.0f : 0.0f;
                             }
                 });
@@ -235,6 +252,13 @@ struct Dock::SeqPage final : Page
         rndLane.onClick = [fill] { fill (false, false); };
         rndAll.onClick = [fill] { fill (true, false); };
         clear.onClick = [fill] { fill (false, true); };
+        chance.setTooltip ("Draw the probability of each step instead of its value");
+        chance.onClick = [this]
+        {
+            probMode = ! probMode;
+            chance.setLit (probMode);
+            repaint();
+        };
         select (0);
     }
     float val (int l, int p) const { return proc.param (g_::seq (l, p))->getValue(); }
@@ -266,9 +290,10 @@ struct Dock::SeqPage final : Page
         auto in = box.reduced (6, 0).withTrimmedTop (18);
         infoArea = box.withHeight (18);
         auto btn = in.removeFromBottom (28).withTrimmedBottom (6);
-        const int bw = btn.getWidth() / 3;
+        const int bw = btn.getWidth() / 4;
         rndLane.setBounds (btn.removeFromLeft (bw).reduced (2, 0));
         rndAll.setBounds (btn.removeFromLeft (bw).reduced (2, 0));
+        chance.setBounds (btn.removeFromLeft (bw).reduced (2, 0));
         clear.setBounds (btn.reduced (2, 0));
         const int cw = in.getWidth() / 4, ch = in.getHeight() / 2;
         for (size_t i = 0; i < dials.size(); ++i)
@@ -321,7 +346,7 @@ struct Dock::MixPage final : Page
     void resized () override
     {
         auto r = getLocalBounds().reduced (8, 4);
-        const float u = (float)(r.getWidth() - 5 * 6) / (4 * 3.5f + 3 + 4.4f);
+        const float u = (float)(r.getWidth() - 5 * 6) / (4 * 3.9f + 3 + 4.0f);
         size_t d = 0, m = 0;
         auto grid = [&] (Rectangle<int> a, int cols, int n)
         {
@@ -331,7 +356,7 @@ struct Dock::MixPage final : Page
         };
         for (int b = 0; b < 4; ++b)
         {
-            auto x = r.removeFromLeft (roundToInt (u * 3.5f));
+            auto x = r.removeFromLeft (roundToInt (u * 3.9f));
             r.removeFromLeft (6);
             boxes[(size_t)b].second = x;
             auto in = x.reduced (4, 0).withTrimmedTop (18).withTrimmedBottom (3);
@@ -339,7 +364,7 @@ struct Dock::MixPage final : Page
             meters[m++]->setBounds (ms.removeFromLeft (12));
             ms.removeFromLeft (4);
             meters[m++]->setBounds (ms.removeFromLeft (12));
-            grid (in, 3, 6);
+            grid (in, 4, g_::bCount);
         }
         auto f = r.removeFromLeft (roundToInt (u * 3));
         r.removeFromLeft (6);

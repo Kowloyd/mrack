@@ -109,6 +109,7 @@ enum Bus
     bVol,
     bPan,
     bWidth,
+    bMix,
     bMute,
     bSolo,
     bPol,
@@ -121,6 +122,9 @@ enum LfoP
     lWave,
     lDepth,
     lPhase,
+    lOffset,
+    lGlide,
+    lReset,
     lCount
 };
 enum EnvP
@@ -149,7 +153,8 @@ enum SeqP
     sGlide,
     sSteps,
     sGates = sSteps + kNumSteps,
-    sCount = sGates + kNumSteps
+    sProbs = sGates + kNumSteps,
+    sCount = sProbs + kNumSteps
 };
 int master (int p);
 int fb (int p);

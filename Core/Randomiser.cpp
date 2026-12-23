@@ -68,7 +68,7 @@ static void randomParams (Patch& p, Rng& r, float k, const RandomOptions& o)
             auto& v = p.values[(size_t)g::lfo (i, g::lRate)];
             v = ri.toValue (lerpf (ri.toNorm (v), lerpf (0.15f, 0.7f, r.uni()), k));
             if (r.uni() < k)
-                p.values[(size_t)g::lfo (i, g::lWave)] = (float)r.below (7);
+                p.values[(size_t)g::lfo (i, g::lWave)] = (float)r.below (8);
             if (r.uni() < k)
                 p.values[(size_t)g::lfo (i, g::lSync)] = r.uni() < 0.5f ? 0.0f : (float)(1 + r.below (12));
         }
@@ -101,14 +101,14 @@ static void randomRouting (Patch& p, Rng& r, float k, const RandomOptions& o)
         return i >= 0 && p.modules[(size_t)i].locked;
     };
     p.audio.erase (std::remove_if (p.audio.begin(), p.audio.end(),
-                                   [&] (const AudioCable& c) { return ! locked (c.src) && ! locked (c.dst); }),
+                                   [&] (const AudioCable& c) { return ! c.locked && ! locked (c.src) && ! locked (c.dst); }),
                    p.audio.end());
     if (o.modulation)
         p.cv.erase (std::remove_if (p.cv.begin(), p.cv.end(),
                                     [&] (const CvCable& c)
                                     {
                                         const int s = params()[(size_t)c.dst].slot;
-                                        return s < 0 || ! locked (s);
+                                        return ! c.locked && (s < 0 || ! locked (s));
                                     }),
                     p.cv.end());
     std::vector<int> free;
@@ -171,6 +171,20 @@ static void randomRouting (Patch& p, Rng& r, float k, const RandomOptions& o)
 }
 Patch randomise (const Patch& in, const RandomOptions& o, uint32_t seed)
 {
+    // A module that owns a locked control or carries a locked cable has to stay in the rack.
+    const auto pinned = [&in] (int slot)
+    {
+        for (int i : in.locks)
+            if (params()[(size_t)i].slot == slot)
+                return true;
+        for (auto& c : in.audio)
+            if (c.locked && (c.src == slot || c.dst == slot))
+                return true;
+        for (auto& c : in.cv)
+            if (c.locked && (params()[(size_t)c.dst].slot == slot || (c.src >= cvModCv && (c.src - cvModCv) % kNumSlots == slot)))
+                return true;
+        return false;
+    };
     Patch p = in;
     p.seed = seed;
     Rng r;
@@ -180,7 +194,7 @@ Patch randomise (const Patch& in, const RandomOptions& o, uint32_t seed)
     {
         std::vector<int> drop;
         for (auto& m : p.modules)
-            if (! m.locked)
+            if (! m.locked && ! pinned (m.slot))
                 drop.push_back (m.slot);
         for (int s : drop)
             p.removeModule (s);
@@ -196,6 +210,8 @@ Patch randomise (const Patch& in, const RandomOptions& o, uint32_t seed)
         randomParams (p, r, o.mode == RandomMode::Full ? std::max (k, 0.6f) : k, o);
     if (o.mode != RandomMode::Params)
         randomRouting (p, r, std::max (k, 0.2f), o);
+    for (int i : in.locks)
+        p.values[(size_t)i] = in.values[(size_t)i];
     p.sanitise();
     return p;
 }

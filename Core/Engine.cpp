@@ -99,6 +99,7 @@ void Engine::clearAll()
         f.env = 0;
     }
     std::memset (nodeOut, 0, sizeof nodeOut);
+    std::fill (laneCount, laneCount + kNumLanes, (long long)-1 << 60); // makes the very first step fire
     std::memset (cvHist, 0, sizeof cvHist);
     for (int i = 0; i < kNumLfos; ++i)
         lfo[i].reset ((uint32_t)(11 + i));
@@ -254,7 +255,10 @@ void Engine::process (const float* const* in, float* const* out, int num, const 
         freeBeat = t.ppq;
         if (! wasPlaying)
             for (int i = 0; i < kNumLfos; ++i)
-                lfo[i].ph = 0;
+            {
+                if (global (g::lfo (i, g::lReset)) > 0.5f)
+                    lfo[i].ph = 0;
+            }
     }
     wasPlaying = t.valid && t.playing;
     for (int pos = 0; pos < num;)
@@ -339,14 +343,36 @@ void Engine::runModulators (const float* const* in, int n)
         const int wave = (int)global (g::lfo (l, g::lWave));
         const float depth = global (g::lfo (l, g::lDepth)) * 0.01f, off = global (g::lfo (l, g::lPhase)) / 360.0f;
         const double inc = beats > 0 ? ctx.beatInc / beats : (double)global (g::lfo (l, g::lRate)) / sr;
-        if (beats > 0 && wasPlaying && wave < kStep)
+        const float offset = global (g::lfo (l, g::lOffset)) * 0.01f, gl = global (g::lfo (l, g::lGlide)) * 0.01f;
+        const float gc = gl > 0.001f ? EnvFollower::coefMs (1000.0f * gl * gl, sr) : 1.0f;
+        const int laneLen = std::max (1, (int)std::lround (global (g::seq (l, g::sLen))));
+        const long long bar = (long long)std::floor (ctx.beat / 4.0);
+        if (bar != lfoBar[l])
+        {
+            lfoBar[l] = bar;
+            if (global (g::lfo (l, g::lReset)) > 1.5f)
+                lfo[l].ph = 0;
+        }
+        if (beats > 0 && wasPlaying && (wave < kStep || wave == kLane))
         {
             double p = ctx.beat / beats;
             lfo[l].ph = p - std::floor (p);
         }
         for (int i = 0; i < n; ++i)
         {
-            put (cvLfo + l, i, depth * lfo[l].value (wave, off));
+            float v;
+            if (wave == kLane) // the lane's steps, joined by straight lines, are one cycle
+            {
+                double ph = lfo[l].ph + off;
+                ph -= std::floor (ph);
+                const float at = (float)ph * (float)laneLen;
+                const int a = std::min ((int)at, laneLen - 1), b = (a + 1) % laneLen;
+                v = lerpf (global (g::seq (l, g::sSteps + a)), global (g::seq (l, g::sSteps + b)), at - (float)a) * 0.01f;
+            }
+            else
+                v = lfo[l].value (wave, off);
+            lfoGlide[l] += gc * (clampf (depth * v + offset, -1, 1) - lfoGlide[l]);
+            put (cvLfo + l, i, lfoGlide[l]);
             lfo[l].advance (inc);
         }
     }
@@ -412,7 +438,8 @@ void Engine::runModulators (const float* const* in, int n)
                     step = std::min (len - 1, (int)(hash01 ((uint32_t)c, (uint32_t)l + 40u) * (float)len));
                 if (! on)
                     laneTarget[l] = 0;
-                else if (hash01 ((uint32_t)c, (uint32_t)l) < prob || prob >= 1.0f) // a skipped step holds the previous value
+                else if (const float chance = prob * global (g::seq (l, g::sProbs + step)) * 0.01f;
+                         chance >= 1.0f || hash01 ((uint32_t)c, (uint32_t)l) < chance) // a skipped step holds the previous value
                     laneTarget[l] =
                         global (g::seq (l, g::sGates + step)) > 0.5f ? global (g::seq (l, g::sSteps + step)) * 0.01f : 0.0f;
                 laneStep[l].store (step, std::memory_order_relaxed);
@@ -628,12 +655,14 @@ void Engine::chunk (const float* const* inRaw, float* const* out, int n)
                    wid = eval (g::bus (b, g::bWidth), n, pb[2]);
         const bool silent = global (g::bus (b, g::bMute)) > 0.5f || (solo && global (g::bus (b, g::bSolo)) < 0.5f);
         const float pol = global (g::bus (b, g::bPol)) > 0.5f ? -1.0f : 1.0f, c = 1 - std::exp (-1.0f / (0.004f * sr));
+        const PBuf wetness = eval (g::bus (b, g::bMix), n, pb[3]);
         const DbBuf vg (vol);
         float pi[2]{}, po[2]{};
         for (int i = 0; i < n; ++i)
         {
             busGate[b] += c * ((silent ? 0.0f : pol) - busGate[b]);
-            float l = B[0][i], r = B[1][i];
+            const float w = wetness[i] * 0.01f;
+            float l = lerpf (inBuf[0][i], B[0][i], w), r = lerpf (inBuf[1][i], B[1][i], w);
             pi[0] = std::max (pi[0], std::abs (l));
             pi[1] = std::max (pi[1], std::abs (r));
             const float m = 0.5f * (l + r), sd = 0.5f * (l - r) * wid[i] * 0.01f, pn = pan[i] * 0.01f,

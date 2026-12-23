@@ -92,7 +92,7 @@ private:
     void change (F&&);
     Processor& proc;
     std::vector<std::unique_ptr<Dial>> dials;
-    TextButton on{"ON"}, del{"DELETE"};
+    TextButton on{"ON"}, lock{"LOCK"}, del{"DELETE"};
     bool titled, feedback = false;
 };
 class CableLayer final : public juce::Component

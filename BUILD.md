@@ -5,7 +5,7 @@ Ako već imaš JUCE: `-DMFR_JUCE_DIR=/putanja/do/JUCE`.
 
 ## Bez instaliranja alata: GitHub Actions
 Build se ne pokreće sam kada se kod promijeni, nego samo ručno:
-1. Na GitHubu otvori **Actions** → **build** → **Run workflow**.
+1. Na GitHubu otvori **Actions** → **build** → **Run workflow** i izaberi platformu.
 2. Sačekaj da se završi i otvori završeni build.
 3. Sa dna stranice preuzmi `MFModularRack-Windows-x64` ili `MFModularRack-macOS-Universal`.
 

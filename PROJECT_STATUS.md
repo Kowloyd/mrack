@@ -1,8 +1,8 @@
-# Status – verzija 1.0.0
+# Status – verzija 1.1.0
 
 ## Provjereno (Linux x64, GCC 13, JUCE 9.0.7)
 - Kompajlira se: VST3 i Standalone.
-- `CoreTests` 89/89: frekvencije, nagibi, vremena, samooscilacija na 44.1–192 kHz, aliasing, feedback, graf, bez alokacija
+- `CoreTests` 94/94: frekvencije, nagibi, vremena, samooscilacija na 44.1–192 kHz, aliasing, feedback, graf, bez alokacija
   u audio niti, 300 nasumičnih patcheva, svih 100 fabričkih preseta.
 - AddressSanitizer, UndefinedBehaviorSanitizer i ThreadSanitizer na jezgru: čisto.
 - `PluginTests`: gotov VST3 učitan u JUCE hostu, stanje, undo, MIDI Learn, preseti, povlačenje kablova, skaliranje 75–150 %.
@@ -16,12 +16,8 @@
 ## Odstupanja od specifikacije
 - Rack i Patch su jedan ekran, a modulacija, sekvencer, mikser i lista kablova su kartice ispod njega (sveden izgled).
 - Ime je "MF Modular Rack" umjesto "Moogfooger Modular Rack"; 105 se zove "Filter Array".
-- Busevi nemaju poseban Wet/Dry: suvi signal se dobija kablom `INPUT > BUS`.
-- LFO nema svoj Offset i Glide: svaki CV kabl ima Offset i Slew. Korisnički talas LFO-a zamjenjuje sekvencer.
-- LFO nema dugme Reset: faza se vraća na početak kada host krene.
-- Vjerovatnoća u sekvenceru je po traci, ne po koraku.
+- Korisnički talas LFO-a je talas `Lane`: LFO 1–4 svira ono što je nacrtano u istoimenoj traci sekvencera.
 - Phaser ima jednu kontrolu (Reson), jer su rezonanca i feedback isto kolo.
-- "Preserve" kod Random-a radi preko zaključavanja modula (meni `...`), koje čuva i njegove kablove; pojedinačni parametri i kablovi se ne zaključavaju.
 - Najviše 16 feedback kablova i 500 ms dodatnog kašnjenja po kablu.
 - MIDI Clock radi u Standalone verziji i hostovima koji ga prosljeđuju; u VST3 se koristi tempo hosta.
 - AU je prijavljen kao običan Audio FX, da bi ga Logic ponudio na audio kanalima. Logic takvim efektima ne šalje MIDI, pa MIDI Learn

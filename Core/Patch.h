@@ -44,13 +44,13 @@ struct AudioCable
     int src = 0, dst = 0;
     float gain = 1;
     float delayMs = 0;
-    bool on = true;
+    bool on = true, locked = false;
 }; // gain < 0 inverts polarity
 struct CvCable
 {
     int src = 0, dst = 0;
     float amount = 0.3f, offset = 0, lo = -1, hi = 1, slewMs = 0;
-    bool on = true;
+    bool on = true, locked = false;
 };
 
 struct Patch
@@ -61,6 +61,7 @@ struct Patch
     std::vector<CvCable> cv;
     std::vector<float> values;   // one per params(), real units
     std::array<int, 128> midiCc; // CC -> parameter index or -1
+    std::vector<int> locks;      // parameters that Randomize must not touch
     uint32_t seed = 1;
 
     Patch();

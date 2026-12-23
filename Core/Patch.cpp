@@ -194,6 +194,7 @@ void Patch::sanitise()
         {
             audio.back().delayMs = c.delayMs;
             audio.back().on = c.on;
+            audio.back().locked = c.locked;
         }
     }
     auto v = std::move (cv);
@@ -218,6 +219,17 @@ void Patch::sanitise()
         if (d.scale == Scale::Choice)
             values[i] = std::round (values[i]);
     }
+    std::sort (locks.begin(), locks.end());
+    locks.erase (std::unique (locks.begin(), locks.end()), locks.end());
+    locks.erase (std::remove_if (locks.begin(), locks.end(),
+                                 [this] (int i)
+                                 {
+                                     if (i < 0 || i >= (int)params().size())
+                                         return true;
+                                     const int s = params()[(size_t)i].slot;
+                                     return s >= 0 && find (s) < 0;
+                                 }),
+                 locks.end());
     for (auto& m : midiCc)
         if (m >= (int)params().size())
             m = -1;
@@ -293,10 +305,11 @@ std::string Patch::serialise() const
     for (auto& m : modules)
         o << "module " << slotKey (m.slot) << ' ' << (m.locked ? 1 : 0) << ' ' << clean (m.name) << "\n";
     for (auto& c : audio)
-        o << "audio " << nodeKey (c.src) << ' ' << nodeKey (c.dst) << ' ' << c.gain << ' ' << c.delayMs << ' ' << c.on << "\n";
+        o << "audio " << nodeKey (c.src) << ' ' << nodeKey (c.dst) << ' ' << c.gain << ' ' << c.delayMs << ' ' << c.on << ' '
+          << c.locked << "\n";
     for (auto& c : cv)
         o << "cv " << cvSourceKey (c.src) << ' ' << params()[(size_t)c.dst].id << ' ' << c.amount << ' ' << c.offset << ' '
-          << c.lo << ' ' << c.hi << ' ' << c.slewMs << ' ' << c.on << "\n";
+          << c.lo << ' ' << c.hi << ' ' << c.slewMs << ' ' << c.on << ' ' << c.locked << "\n";
     for (size_t i = 0; i < values.size(); ++i)
     {
         auto& p = params()[i];
@@ -306,6 +319,8 @@ std::string Patch::serialise() const
     for (int i = 0; i < 128; ++i)
         if (midiCc[(size_t)i] >= 0)
             o << "midi " << i << ' ' << params()[(size_t)midiCc[(size_t)i]].id << "\n";
+    for (int i : locks)
+        o << "lock " << params()[(size_t)i].id << "\n";
     return o.str();
 }
 bool Patch::parse (const std::string& text, Patch& out)
@@ -352,8 +367,9 @@ bool Patch::parse (const std::string& text, Patch& out)
         else if (k == "audio")
         {
             AudioCable c;
-            int on = 1;
-            l >> a >> b >> c.gain >> c.delayMs >> on;
+            int on = 1, lock = 0;
+            l >> a >> b >> c.gain >> c.delayMs >> on >> lock;
+            c.locked = lock != 0;
             c.src = nodeFromKey (a);
             c.dst = nodeFromKey (b);
             c.on = on != 0;
@@ -362,8 +378,9 @@ bool Patch::parse (const std::string& text, Patch& out)
         else if (k == "cv")
         {
             CvCable c;
-            int on = 1;
-            l >> a >> b >> c.amount >> c.offset >> c.lo >> c.hi >> c.slewMs >> on;
+            int on = 1, lock = 0;
+            l >> a >> b >> c.amount >> c.offset >> c.lo >> c.hi >> c.slewMs >> on >> lock;
+            c.locked = lock != 0;
             c.src = cvSourceFromKey (a);
             c.dst = paramIndex (b);
             c.on = on != 0;
@@ -379,6 +396,11 @@ bool Patch::parse (const std::string& text, Patch& out)
         {
             if (l >> cc >> a && cc >= 0 && cc < 128)
                 p.midiCc[(size_t)cc] = paramIndex (a);
+        }
+        else if (k == "lock")
+        {
+            if (l >> a)
+                p.locks.push_back (paramIndex (a));
         }
         // unknown keys are ignored so that newer files still load
     }

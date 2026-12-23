@@ -221,7 +221,8 @@ enum LfoWave
     kSaw,
     kRamp,
     kStep,
-    kSmoothRnd
+    kSmoothRnd,
+    kLane // drawn in the sequencer lane of the same number
 };
 struct Lfo
 {

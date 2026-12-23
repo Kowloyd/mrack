@@ -24,6 +24,8 @@ uputstvima. DSP je napisan od nule; nema Moog koda, firmvera, logotipa ni izgled
 | Fino podešavanje | Shift + vučenje; dvoklik vraća početnu vrijednost; desni klik: unos broja, MIDI Learn |
 | Premjesti modul | vuci za naslov |
 | Sekvencer | crtaj po koracima; donja ivica koraka pali i gasi gate |
+| Šansa po koraku | u sekvenceru uključi `CHANCE` i nacrtaj vjerovatnoću svakog koraka |
+| Sačuvaj od Random-a | modul: meni `...`; kontrola: desni klik; kabl: `LOCK` |
 | Zaustavi feedback | `KILL FB` |
 
 Boje: svijetlosivo = zvuk, plavo-zeleno = modulacija, narandžasto = feedback ili aktivno.

@@ -69,6 +69,8 @@ Browser::Browser (Processor& p) : proc (p), cats (std::make_unique<Categories> (
     };
     remove.onClick = [this]
     {
+        // MSVC resolves "this" wrongly in an init-capture of a nested lambda, so the pointer is made first.
+        SafePointer<Browser> safe (this);
         if (auto* i = current())
             AlertWindow::showAsync (MessageBoxOptions()
                                         .withTitle ("Delete preset")
@@ -76,7 +78,7 @@ Browser::Browser (Processor& p) : proc (p), cats (std::make_unique<Categories> (
                                         .withButton ("Delete", 1)
                                         .withButton ("Cancel", 0)
                                         .withAssociatedComponent (this),
-                                    [safe = SafePointer<Browser> (this), it = *i] (int r)
+                                    [safe, it = *i] (int r)
                                     {
                                         if (r == 1 && safe != nullptr)
                                         {

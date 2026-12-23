@@ -105,6 +105,8 @@ private:
     Lfo lfo[kNumLfos];
     EnvFollower env[kNumEnvs];
     Lfo rnd;
+    float lfoGlide[kNumLfos]{};
+    long long lfoBar[kNumLfos]{};
     float laneVal[kNumLanes]{}, laneTarget[kNumLanes]{};
     long long laneCount[kNumLanes]{};
     float shVal = 0;

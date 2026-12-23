@@ -149,14 +149,18 @@ static const ParamDef gFb[]{{"mode", "Mode", 0, 1, 0, C, "", "Control|Advanced"}
                             {"drive", "Drive", 0, 24, 0, L, "dB"},
                             {"kill", "Kill", 0, 1, 0, C, "", "Off|On"}};
 static const ParamDef gBus[]{{"vol", "Volume", -60, 12, 0, L, "dB"},     {"pan", "Pan", -100, 100, 0, L, ""},
-                             {"width", "Width", 0, 200, 100, L, "%"},    {"mute", "Mute", 0, 1, 0, C, "", "Off|On"},
-                             {"solo", "Solo", 0, 1, 0, C, "", "Off|On"}, {"pol", "Polarity", 0, 1, 0, C, "", "+|-"}};
+                             {"width", "Width", 0, 200, 100, L, "%"},    {"mix", "Dry/Wet", 0, 100, 100, L, "%"},
+                             {"mute", "Mute", 0, 1, 0, C, "", "Off|On"}, {"solo", "Solo", 0, 1, 0, C, "", "Off|On"},
+                             {"pol", "Polarity", 0, 1, 0, C, "", "+|-"}};
 static const ParamDef gLfo[]{
     {"rate", "Rate", 0.01f, 200, 1, X, "Hz"},
     {"sync", "Sync", 0, 13, 0, C, "", "Free|4/1|2/1|1/1|1/2|1/4D|1/4|1/4T|1/8D|1/8|1/8T|1/16|1/16T|1/32"},
-    {"wave", "Wave", 0, 6, 0, C, "", "Sine|Tri|Square|Saw|Ramp|S&H|Smooth"},
+    {"wave", "Wave", 0, 7, 0, C, "", "Sine|Tri|Square|Saw|Ramp|S&H|Smooth|Lane"},
     {"depth", "Depth", 0, 100, 100, L, "%"},
-    {"phase", "Phase", 0, 360, 0, L, "deg"}};
+    {"phase", "Phase", 0, 360, 0, L, "deg"},
+    {"offset", "Offset", -100, 100, 0, L, "%"},
+    {"glide", "Glide", 0, 100, 0, L, "%"},
+    {"reset", "Reset", 0, 2, 1, C, "", "Off|Start|Bar"}};
 static const ParamDef gEnv[]{{"source", "Source", 0, 4, 0, C, "", "Input|Bus A|Bus B|Bus C|Bus D"},
                              {"attack", "Attack", 0.2f, 500, 5, X, "ms"},
                              {"release", "Release", 5, 5000, 200, X, "ms"},
@@ -262,8 +266,8 @@ struct Table
             int b = group ("seq" + n, "Seq " + n, gSeq);
             if (! i)
                 seq = b;
-            static char keys[2 * kNumSteps][4];
-            static char labels[2 * kNumSteps][8];
+            static char keys[3 * kNumSteps][4];
+            static char labels[3 * kNumSteps][8];
             for (int s = 0; s < kNumSteps; ++s)
             {
                 std::snprintf (keys[s], 4, "s%02d", (s + 1) % 100);
@@ -276,6 +280,13 @@ struct Table
                 std::snprintf (keys[k], 4, "g%02d", (s + 1) % 100);
                 std::snprintf (labels[k], 8, "Gate %d", (s + 1) % 100);
                 add ("seq" + n, "Seq " + n, {keys[k], labels[k], 0, 1, 1, Scale::Choice, "", "Off|On"}, -1, -1, false);
+            }
+            for (int s = 0; s < kNumSteps; ++s)
+            {
+                int k = s + 2 * kNumSteps;
+                std::snprintf (keys[k], 4, "p%02d", (s + 1) % 100);
+                std::snprintf (labels[k], 8, "Prob %d", (s + 1) % 100);
+                add ("seq" + n, "Seq " + n, {keys[k], labels[k], 0, 100, 100, Scale::Lin, "%"}, -1, -1, false);
             }
         }
     }

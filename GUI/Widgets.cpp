@@ -95,6 +95,11 @@ void Dial::paint (Graphics& g)
         g.setColour (glow);
         g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1), 4, 1);
     }
+    if (lockMark)
+    {
+        g.setColour (amber);
+        g.fillEllipse ((float)getWidth() - 9, 3, 4, 4);
+    }
     if (style == Style::Choice)
     {
         auto b = r.toFloat().withSizeKeepingCentre ((float)jmin (r.getWidth() - 6, 74), 22);
@@ -277,6 +282,7 @@ ParamDial::ParamDial (Processor& p, int i, Style s, String shortName)
     setTooltip (hp->info.name + (hp->info.modulatable ? "  -  drop a CV cable here to modulate" : ""));
     context = [this]
     {
+        SafePointer<ParamDial> safe (this); // made here, not in the capture below: MSVC resolves "this" wrongly there
         PopupMenu m;
         const auto patch = proc.snapshot();
         int cc = -1;
@@ -296,8 +302,10 @@ ParamDial::ParamDial (Processor& p, int i, Style s, String shortName)
             m.addItem (4, "Remove MIDI CC " + String (cc));
         if (mod)
             m.addItem (5, "Disconnect all CV");
+        m.addSeparator();
+        m.addItem (6, "Lock against Randomize", true, std::count (patch.locks.begin(), patch.locks.end(), index) > 0);
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withParentComponent (getTopLevelComponent()),
-                         [safe = SafePointer<ParamDial> (this)] (int r)
+                         [safe] (int r)
                          {
                              if (safe == nullptr)
                                  return;
@@ -315,6 +323,16 @@ ParamDial::ParamDial (Processor& p, int i, Style s, String shortName)
                                  d.proc.beginLearn (d.proc.learning() == idx ? -1 : idx);
                              if (r == 4)
                                  d.proc.clearLearn (idx);
+                             if (r == 6)
+                                 d.proc.edit (
+                                     [idx] (mfr::Patch& q)
+                                     {
+                                         auto at = std::find (q.locks.begin(), q.locks.end(), idx);
+                                         if (at == q.locks.end())
+                                             q.locks.push_back (idx);
+                                         else
+                                             q.locks.erase (at);
+                                     });
                              if (r == 5)
                                  d.proc.edit (
                                      [idx] (mfr::Patch& q) {

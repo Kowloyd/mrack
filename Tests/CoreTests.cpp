@@ -611,7 +611,81 @@ int main ()
         check (win (1.1) - win (1.35) > 10 && win (1.6) - win (1.85) > 10, "sequencer follows host position, 1/8 at 120 bpm (dB)",
                win (1.1) - win (1.35));
     }
+    {
+        Patch p;
+        parseCompact ("t|t|in>a|busA.vol=-20 seq1.steps=100,100,100,100 seq1.div=8|seq1>busA.vol=0.2", p);
+        for (int i = 1; i < kNumSteps; i += 2)
+            p.values[(size_t)g::seq (0, g::sGates + i)] = 0;
+        auto levels = [&] (const Patch& q)
+        {
+            Rig r (q);
+            Buf y = r (sine (1000, .3, 8, sr), 256, nullptr, nullptr, true);
+            int high = 0;
+            for (int k = 1; k < 32; ++k)
+            {
+                Buf w (y.begin() + (long)((k * .25 + .1) * sr), y.begin() + (long)((k * .25 + .2) * sr));
+                high += dB (rms (w)) > -28;
+            }
+            return high;
+        };
+        const int plain = levels (p);
+        for (int i = 1; i < kNumSteps; i += 2)
+            p.values[(size_t)g::seq (0, g::sProbs + i)] = 0;
+        const int held = levels (p);
+        check (plain > 13 && plain < 18 && held == 31, "a step with 0 % chance keeps the previous value", held);
+    }
+    {
+        Patch p;
+        parseCompact ("t|t|in>ring1>a|ring1.freq=100 lfo1.depth=0 lfo1.offset=50|lfo1>ring1.freq=0.4", p);
+        Rig r (p);
+        Buf y = r (sine (3000, .2, 1, sr));
+        const double w = 100 * std::pow (4000 / .6, .2);
+        check (amp (y, 3000 + w, sr, 9600) > .05, "LFO offset shifts the destination (Hz)", w);
+        parseCompact ("t|t|in>ring1>a|ring1.freq=100 seq1.steps=50,50,50,50 lfo1.wave=7|lfo1>ring1.freq=0.4", p);
+        Rig q (p);
+        y = q (sine (3000, .2, 1, sr));
+        check (amp (y, 3000 + w, sr, 9600) > .05, "LFO wave Lane plays the drawn steps (Hz)", w);
+    }
+    {
+        Patch p;
+        p.addModule (tSat);
+        p.connect (0 + tSat * kInstances, kNodeBus);
+        p.set ("sat1.level", -48);
+        p.set ("busA.mix", 0);
+        Rig r (p);
+        Buf y = r (x);
+        double e = 0;
+        for (size_t i = 4800; i < x.size(); ++i)
+            e = std::max (e, (double)std::abs (x[i] - y[i]));
+        check (e < 1e-5, "bus Dry/Wet at 0 % passes the dry input (error)", e);
+    }
     std::puts ("--- state, random, presets");
+    {
+        Patch p = factoryPreset (13);
+        p.audio[0].locked = true;
+        p.cv[0].locked = true;
+        const int cut = paramIndex ("lpf1.cutoff");
+        p.locks.push_back (cut);
+        const float was = p.values[(size_t)cut];
+        const auto a0 = p.audio[0];
+        const auto c0 = p.cv[0];
+        bool kept = true;
+        for (uint32_t s = 1; s < 60; ++s)
+        {
+            RandomOptions o;
+            o.mode = (RandomMode)(s % 3);
+            o.intensity = 1;
+            const Patch q = randomise (p, o, s);
+            bool a = false, c = false;
+            for (auto& k : q.audio)
+                a |= k.src == a0.src && k.dst == a0.dst && k.locked;
+            for (auto& k : q.cv)
+                c |= k.src == c0.src && k.dst == c0.dst && k.locked && k.amount == c0.amount;
+            Patch z;
+            kept &= a && c && q.values[(size_t)cut] == was && Patch::parse (q.serialise(), z) && z.serialise() == q.serialise();
+        }
+        check (kept, "locked cables and controls survive every random mode");
+    }
     {
         bool same = true, valid = true, bounded = true;
         int fbN = 0;

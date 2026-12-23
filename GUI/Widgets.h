@@ -78,7 +78,7 @@ public:
     float def = 0;
     bool bipolar = false;
     float modLo = 0, modHi = 0;
-    bool dropTarget = false, learnGlow = false;
+    bool dropTarget = false, learnGlow = false, lockMark = false;
     juce::String label;
     Style style;
 

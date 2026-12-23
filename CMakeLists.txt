@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
-project(MFModularRack VERSION 1.0.0 LANGUAGES C CXX)
+project(MFModularRack VERSION 1.1.0 LANGUAGES C CXX)
 
 # ---- Names: change these to rename the plug-in ----
 set(MFR_NAME    "MF Modular Rack")
@@ -23,6 +23,7 @@ add_library(mfr_core STATIC
 set_target_properties(mfr_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 if(MSVC)
   target_compile_options(mfr_core PRIVATE /W3 /utf-8)
+  target_compile_definitions(mfr_core PUBLIC _CRT_SECURE_NO_WARNINGS)
 endif()
 
 enable_testing()
