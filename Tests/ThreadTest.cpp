@@ -6,7 +6,8 @@
 int main()
 {
     using namespace mfr;
-    Engine e;
+    auto owner = std::make_unique<Engine>();
+    Engine& e = *owner;
     e.prepare (48000);
     std::atomic<bool> stop {false};
     bool ok = true;

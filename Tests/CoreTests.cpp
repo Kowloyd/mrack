@@ -173,7 +173,8 @@ static double response (int type, const std::string& s, double f, double sr)
 
 struct Rig
 {
-    Engine e;
+    std::unique_ptr<Engine> owner = std::make_unique<Engine>(); // on the heap: Windows gives main() only 1 MB of stack
+    Engine& e = *owner;
     double sr;
     Rig (const Patch& p, double rate = 48000) : sr (rate)
     {
@@ -205,6 +206,8 @@ struct Rig
 
 int main ()
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0); // so a crash still shows how far it got
+    std::printf ("engine object: %zu bytes\n", sizeof (Engine));
 #if defined(__SSE__) || defined(_M_X64)
     _mm_setcsr (_mm_getcsr() | 0x8040);
 #endif
@@ -570,7 +573,8 @@ int main ()
     }
     {
         Patch p = factoryPreset (60);
-        Engine e;
+        auto owner = std::make_unique<Engine>();
+        Engine& e = *owner;
         for (double r : {44100., 192000., 48000., 88200., 176400., 96000.})
         {
             e.setPatch (p);
