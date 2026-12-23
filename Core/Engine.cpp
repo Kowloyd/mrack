@@ -99,7 +99,7 @@ void Engine::clearAll()
         f.env = 0;
     }
     std::memset (nodeOut, 0, sizeof nodeOut);
-    std::fill (laneCount, laneCount + kNumLanes, (long long)-1 << 60); // makes the very first step fire
+    std::fill (laneCount, laneCount + kNumLanes, -(1LL << 60)); // makes the very first step fire
     std::memset (cvHist, 0, sizeof cvHist);
     for (int i = 0; i < kNumLfos; ++i)
         lfo[i].reset ((uint32_t)(11 + i));

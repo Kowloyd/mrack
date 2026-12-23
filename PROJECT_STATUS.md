@@ -1,7 +1,7 @@
 # Status – verzija 1.1.0
 
-## Provjereno (Linux x64, GCC 13, JUCE 9.0.7)
-- Kompajlira se: VST3 i Standalone.
+## Provjereno (Linux x64 GCC, Windows x64 Visual Studio, JUCE 9.0.7)
+- Kompajlira se: VST3 i Standalone za Windows i Linux. Isti testovi se pokreću na oba sistema.
 - `CoreTests` 94/94: frekvencije, nagibi, vremena, samooscilacija na 44.1–192 kHz, aliasing, feedback, graf, bez alokacija
   u audio niti, 300 nasumičnih patcheva, svih 100 fabričkih preseta.
 - AddressSanitizer, UndefinedBehaviorSanitizer i ThreadSanitizer na jezgru: čisto.
@@ -9,7 +9,7 @@
 - Opterećenje na testnoj mašini, 48 kHz: oko 0.3–1.1 % jednog jezgra po modulu; sva 32 modula oko 23 %.
 
 ## Nije provjereno
-- **Windows i macOS build, i AU format:** kod i CI su pripremljeni, ali nisu pokrenuti.
+- **macOS build i AU format:** kod i CI su pripremljeni, ali nisu pokrenuti.
 - Rad u pravom DAW-u (Logic, Live, Reaper, Cubase...).
 - Poređenje sluhom ili mjerenjem sa stvarnim pedalama.
 
@@ -24,4 +24,4 @@
   tamo ne radi; koristi automatizaciju ili Logic-ove Controller Assignments.
 
 ## Sljedeće
-Prvi Windows/macOS build, provjera u DAW-u, pa fino podešavanje zvuka po sluhu.
+Prvi macOS build, provjera u DAW-u, pa fino podešavanje zvuka po sluhu.
